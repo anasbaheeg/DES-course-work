@@ -1,3 +1,29 @@
+def _generate_subkeys(key64):
+   
+    if isinstance(key64, (bytes, bytearray)):
+        if len(key64) != 8:
+            raise ValueError(f"Key must be exactly 8 bytes (64 bits), got {len(key64)} bytes")
+        key_int = int.from_bytes(key64, byteorder='big')
+    else:
+        key_int = int(key64)
+        if key_int.bit_length() > 64:
+            raise ValueError(f"Integer key cannot exceed 64 bits, got {key_int.bit_length()} bits")
+   
+
+    key_bits = _int_to_bitlist(key_int, 64)
+    key56 = _permute(key_bits, PC1)
+    C = key56[:28]
+    D = key56[28:]
+    subkeys = []
+    for shift in SHIFTS:
+        C = _left_rotate(C, shift)
+        D = _left_rotate(D, shift)
+        CD = C + D
+        subkey_bits = _permute(CD, PC2)
+        subkeys.append(subkey_bits)
+    return subkeys
+
+
 def _int_to_bitlist(x, bits):
     return [(x >> (bits - 1 - i)) & 1 for i in range(bits)]
 
