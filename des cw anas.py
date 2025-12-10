@@ -117,3 +117,88 @@ P = [
     19,13,30,6,
     22,11,4,25
 ]
+
+def _permute(bits, table):
+   
+    return [bits[i-1] for i in table]
+
+def _left_rotate(bits, n):
+    return bits[n:] + bits[:n]
+
+def _generate_subkeys(key64):
+    
+    if isinstance(key64, (bytes, bytearray)):
+        key_int = int.from_bytes(key64, byteorder='big')
+    else:
+        key_int = int(key64)
+    key_bits = _int_to_bitlist(key_int, 64)
+    
+    key56 = _permute(key_bits, PC1)
+    C = key56[:28]
+    D = key56[28:]
+    subkeys = []
+    for shift in SHIFTS:
+        C = _left_rotate(C, shift)
+        D = _left_rotate(D, shift)
+        CD = C + D
+        subkey_bits = _permute(CD, PC2)  
+        subkeys.append(subkey_bits)
+    return subkeys  
+
+def _feistel(R_bits, subkey_bits):
+    
+    expanded = _permute(R_bits, E)  
+    
+    xored = [a ^ b for a, b in zip(expanded, subkey_bits)]
+    
+    output32 = []
+    for i in range(8):
+        block6 = xored[6*i:6*(i+1)]
+        row = (block6[0] << 1) | block6[5]
+        col = (block6[1] << 3) | (block6[2] << 2) | (block6[3] << 1) | block6[4]
+        s_val = S_BOXES[i][row][col]  
+        output32.extend([(s_val >> (3-j)) & 1 for j in range(4)])
+    
+    return _permute(output32, P)
+
+def des_encrypt_block(block64, key64):
+    """Encrypt a single 64-bit block. Inputs may be bytes (8 bytes) or integers.
+       Returns integer 0..2^64-1"""
+    if isinstance(block64, (bytes, bytearray)):
+        block_int = int.from_bytes(block64, byteorder='big')
+    else:
+        block_int = int(block64)
+    bits = _int_to_bitlist(block_int, 64)
+    
+    permuted = _permute(bits, IP)
+    L = permuted[:32]
+    R = permuted[32:]
+    subkeys = _generate_subkeys(key64)
+    for i in range(16):
+        f_out = _feistel(R, subkeys[i])
+        newR = [l ^ f for l, f in zip(L, f_out)]
+        L, R = R, newR
+    
+    preoutput = R + L
+    
+    cipher_bits = _permute(preoutput, FP)
+    return _bitlist_to_int(cipher_bits)
+
+def des_decrypt_block(block64, key64):
+    
+    if isinstance(block64, (bytes, bytearray)):
+        block_int = int.from_bytes(block64, byteorder='big')
+    else:
+        block_int = int(block64)
+    bits = _int_to_bitlist(block_int, 64)
+    permuted = _permute(bits, IP)
+    L = permuted[:32]
+    R = permuted[32:]
+    subkeys = _generate_subkeys(key64)
+    for i in range(16):
+        f_out = _feistel(R, subkeys[15-i])
+        newR = [l ^ f for l, f in zip(L, f_out)]
+        L, R = R, newR
+    preoutput = R + L
+    cipher_bits = _permute(preoutput, FP)
+    return _bitlist_to_int(cipher_bits)
