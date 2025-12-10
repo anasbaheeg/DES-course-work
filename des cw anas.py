@@ -202,3 +202,33 @@ def des_decrypt_block(block64, key64):
     preoutput = R + L
     cipher_bits = _permute(preoutput, FP)
     return _bitlist_to_int(cipher_bits)
+
+
+def encrypt_block_bytes(plain8bytes, key8bytes):
+    if len(plain8bytes) != 8 or len(key8bytes) != 8:
+        raise ValueError("Both plaintext block and key must be 8 bytes (64 bits)")
+    c_int = des_encrypt_block(plain8bytes, key8bytes)
+    return c_int.to_bytes(8, byteorder='big')
+
+def decrypt_block_bytes(cipher8bytes, key8bytes):
+    if len(cipher8bytes) != 8 or len(key8bytes) != 8:
+        raise ValueError("Both ciphertext block and key must be 8 bytes (64 bits)")
+    p_int = des_decrypt_block(cipher8bytes, key8bytes)
+    return p_int.to_bytes(8, byteorder='big')
+
+
+if __name__ == "__main__":
+    
+    key = bytes.fromhex("133457799BBCDFF1")  
+    plaintext = bytes.fromhex("0123456789ABCDEF")  
+    print("Key (hex):", key.hex().upper())
+    print("Plaintext (hex):", plaintext.hex().upper())
+
+    ciphertext = encrypt_block_bytes(plaintext, key)
+    print("Ciphertext (hex):", ciphertext.hex().upper())
+
+    recovered = decrypt_block_bytes(ciphertext, key)
+    print("Recovered Plaintext (hex):", recovered.hex().upper())
+
+
+    print("Matches known vector:", ciphertext.hex().upper() == "85E813540F0AB405")
