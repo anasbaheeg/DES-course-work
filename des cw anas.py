@@ -32,7 +32,7 @@ def _bitlist_to_int(bits):
     val = 0
     for b in bits:
         val = (val << 1) | (b&1)
-        return val
+    return val
     
 
 IP = [
